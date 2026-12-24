@@ -1,6 +1,8 @@
 import Foundation
-var fails = 0
-func check(_ ok: Bool, _ what: String) { print(ok ? "ok   \(what)" : "FAIL \(what)"); if !ok { fails += 1 } }
+if let i = CommandLine.arguments.firstIndex(of: "fuzz") {     // tests fuzz 20000
+    try runLongFuzz(CommandLine.arguments.dropFirst(i + 1).first.flatMap { Int($0) } ?? 20_000)
+    print(fails == 0 ? "ALL PASSED" : "\(fails) FAILED"); exit(fails == 0 ? 0 : 1)
+}
 let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("kd-\(UUID().uuidString)")
 let f = dir.appendingPathComponent("s/keys.env"), n = dir.appendingPathComponent("notes.md")
 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -37,4 +39,6 @@ try Data([0xff, 0xfe, 0x41]).write(to: f)
 check(try throwsError { try k.set(name: "Z", value: "1") } && Data(contentsOf: f).count == 3, "unreadable file is never overwritten")
 check(try FileManager.default.contentsOfDirectory(atPath: f.deletingLastPathComponent().path) == ["keys.env"], "no temporary files left")
 try FileManager.default.removeItem(at: dir)
+try await runCoreTests()
+try runSafetyTests()
 print(fails == 0 ? "ALL PASSED" : "\(fails) FAILED"); exit(fails == 0 ? 0 : 1)
