@@ -106,7 +106,7 @@ The full design is in [VAULT.md](VAULT.md). It hasn't had a professional securit
 | `CLI` | The `keydeck` command |
 | `Tests` | Tests, using made-up keys |
 
-`./dev.sh <folder>` makes a test build that uses only made-up keys and a private clipboard. `./practice.sh` builds a separate app for trying the vault with real Touch ID and made-up keys. [How it works](docs/HOW-IT-WORKS.md), [lessons learned](docs/LESSONS.md), the [design rules](DESIGN.md) and [files for a Claude project](docs/claude-project/README.md) explain the rest.
+`./dev.sh <folder>` makes a test build that uses only made-up keys and a private clipboard. `./practice.sh` builds a separate app for trying the vault with real Touch ID and made-up keys. [How it works](docs/HOW-IT-WORKS.md), [lessons learned](docs/LESSONS.md), the [design rules](DESIGN.md), the [design guide](docs/design/README.md) for using these looks in another app, and [files for a Claude project](docs/claude-project/README.md) explain the rest.
 
 ## Logos
 

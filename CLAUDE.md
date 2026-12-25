@@ -1,6 +1,6 @@
 # KeyDeck
 
-Mac app for API keys, with an encrypted vault, four themes and the `keydeck` command. Read `docs/HOW-IT-WORKS.md` first, `docs/LESSONS.md` before changing anything, `VAULT.md` before touching the vault or the command, and `DESIGN.md` before touching a view.
+Mac app for API keys, with an encrypted vault, four themes and the `keydeck` command. Read `docs/HOW-IT-WORKS.md` first, `docs/LESSONS.md` before changing anything, `VAULT.md` before touching the vault or the command, and `DESIGN.md` before touching a view. `docs/design/` has a chapter on how each theme is made.
 
 ## Rules
 - Never read, open or list a person's real keys: `~/.secrets`, `~/Library/Application Support/KeyDeck`, `~/Library/Preferences/local.keydeck.vault.json`. Use made-up keys and temporary folders.

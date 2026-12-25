@@ -7,6 +7,7 @@ Which file to use:
 - VAULT: encryption, recovery, moving keys in and out, the keydeck command
 - LESSONS: mistakes already made and facts already measured
 - DESIGN: rules for screens, themes, motion and words
+- DESIGN-METHOD, DESIGN-HOLOGRAPHIC, DESIGN-ORBIT, DESIGN-CONSOLE, DESIGN-RACK: how each theme is made, with exact values, and how to use its look in another app
 - README: what people are told
 - LOGO-SOURCES: where the service logos come from and their licenses
 

@@ -5,7 +5,7 @@ description: Build, change, debug, test, explain or release KeyDeck, the Mac app
 
 # KeyDeck
 
-Read this before changing anything. Then `docs/HOW-IT-WORKS.md` for the code, `docs/LESSONS.md` for mistakes already made, `VAULT.md` before touching the vault or the command, and `DESIGN.md` before touching a view.
+Read this before changing anything. Then `docs/HOW-IT-WORKS.md` for the code, `docs/LESSONS.md` for mistakes already made, `VAULT.md` before touching the vault or the command, and `DESIGN.md` before touching a view. `docs/design/` explains how each theme is made, with exact values, and how to use its look in another app.
 
 ## Where things are (24 Dec 2026, version 3.0)
 

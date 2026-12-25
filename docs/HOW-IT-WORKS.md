@@ -60,7 +60,7 @@ Before every save the new text is read again. If anything but the intended key w
 
 ## Themes
 
-Each theme is a folder with its own `…DeckView(deck:)`. It must follow `Prefs` (four font roles, text size, motion), use `deck.title(name)`, stop drawing when hidden, and list its own choices as `ThemeOption` values, which Settings draws by itself. [DESIGN.md](../DESIGN.md) has the rules.
+Each theme is a folder with its own `…DeckView(deck:)`. It must follow `Prefs` (four font roles, text size, motion), use `deck.title(name)`, stop drawing when hidden, and list its own choices as `ThemeOption` values, which Settings draws by itself. [DESIGN.md](../DESIGN.md) has the rules, and the [design guide](design/README.md) explains how each theme is made.
 
 | Theme | Own options |
 |---|---|
