@@ -15,36 +15,22 @@ struct DeckView: View {
     private var tint: [Color] { (hovered ?? (showsFocus ? selected : nil)).map { Provider.of($0).colors } ?? [] }
 
     var body: some View {
-        ZStack {
-            VStack(spacing: 0) {
-                DeckHeader(deck: deck)
-                if deck.entries.isEmpty {
-                    DeckEmpty(add: { deck.sheet = .add }, paste: deck.pasteFromClipboard)
-                } else { cards }
-                DeckFooter(hasKeys: !deck.entries.isEmpty)
-            }
-        }
+        stage
         .overlay(alignment: .bottom) { toast }
         .foregroundStyle(.white)
         .frame(minWidth: 720, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)
         .tracksFoilLight()
         .background { DeckBackdrop(tint: tint, pulse: deck.celebrate) }
-        .sheet(item: $deck.ownSheet) { s in
-            switch s {
-            case .add: KeySheet(deck: deck, replacing: nil)
-            case .replace(let name): KeySheet(deck: deck, replacing: name)
-            case .importKeys: EmptyView()       // ThemeHost shows this one
-            }
-        }
         .confirmationDialog("Delete the \(deck.pendingDelete.map { deck.title($0.name) } ?? "") key?",
                             isPresented: .init(get: { deck.pendingDelete != nil }, set: { if !$0 { deck.pendingDelete = nil } }),
                             presenting: deck.pendingDelete) { e in
             Button("Delete key", role: .destructive) { deck.delete(e.name) }
-        } message: { e in Text("This removes \(e.name) from your keys file and can't be undone. Anything using it will stop working.") }
+        } message: { e in Text("This removes \(e.name) from your \(deck.place) and can't be undone. Anything using it will stop working.") }
         .onChange(of: deck.panel) { if deck.panel == nil { deckFocused = true } }
         .onChange(of: deck.sheet) { if deck.sheet == nil { deckFocused = true } }
         .onChange(of: deck.renaming) { if deck.renaming == nil { deckFocused = true } }
         .onChange(of: deck.error) { if deck.error == nil { deckFocused = true } }
+        .onChange(of: deck.note) { if deck.note == nil { deckFocused = true } }
         .onChange(of: deck.entries) {
             if let s = selected, !deck.entries.contains(where: { $0.name == s }) { selected = nil }
             if let h = hovered, !deck.entries.contains(where: { $0.name == h }) { hovered = nil }
@@ -52,6 +38,30 @@ struct DeckView: View {
         .onChange(of: deck.toast) { if let t = deck.toast { AccessibilityNotification.Announcement(t).post() } }
         .preferredColorScheme(.dark)
     }
+
+    private var stage: some View {
+        ZStack {
+            VStack(spacing: 0) {
+                DeckHeader(deck: deck)
+                if deck.entries.isEmpty {
+                    DeckEmpty(add: { deck.sheet = .add }, paste: deck.pasteFromClipboard)
+                } else { cards }
+                DeckFooter(hasKeys: !deck.entries.isEmpty, encrypted: deck.vault == .on)
+            }
+            .disabled(deck.ownSheet != nil).accessibilityHidden(deck.ownSheet != nil)
+            form
+        }
+        .animation(calm ? nil : .snappy(duration: 0.2), value: deck.ownSheet?.id)
+    }
+    /// In this window rather than a sheet of its own, so ThemeHost's questions can open above it.
+    @ViewBuilder private var form: some View {
+        if let s = deck.ownSheet {
+            Color.black.opacity(0.58).ignoresSafeArea().contentShape(Rectangle()).onTapGesture {}.accessibilityHidden(true).transition(.opacity)
+            KeySheet(deck: deck, replacing: replacing(s)).id(s.id).padding(.horizontal, 12)
+                .transition(calm ? .opacity : .scale(scale: 0.97).combined(with: .opacity))
+        }
+    }
+    private func replacing(_ s: Deck.Sheet) -> String? { if case .replace(let n) = s { return n }; return nil }
 
     // MARK: cards
 
@@ -153,11 +163,8 @@ struct DeckView: View {
 }
 
 private extension Deck {
-    /// The sheets this theme draws itself.
-    var ownSheet: Sheet? {
-        get { if case .importKeys? = sheet { nil } else { sheet } }
-        set { if case .importKeys? = sheet, newValue == nil { return }; sheet = newValue }
-    }
+    /// The forms this theme draws itself. ThemeHost shows an import.
+    var ownSheet: Sheet? { if case .importKeys? = sheet { nil } else { sheet } }
 }
 
 /// Keeps the save pulse to itself so the cards don't redraw with it.
@@ -237,6 +244,7 @@ private struct DeckHeader: View {
 
 private struct DeckFooter: View {
     let hasKeys: Bool
+    var encrypted = false
     @ObservedObject private var prefs = Prefs.shared
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -253,7 +261,7 @@ private struct DeckFooter: View {
     private var promise: some View {
         HStack(spacing: 6) {
             Image(systemName: "lock.fill").font(.system(size: 12))
-            HoloText("Keys stay in a private file on this Mac. A key is only sent to its own service, when you click Test.", .label, 12)
+            HoloText(encrypted ? "Keys are encrypted on this Mac. A key is only sent to its own service, when you click Test." : "Keys stay in a private file on this Mac. A key is only sent to its own service, when you click Test.", .label, 12)
         }
     }
 }

@@ -327,7 +327,7 @@ private struct LeakList: View {
             SkinRule()
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Make a new key at the provider and turn off the old one. Then have your code load it from your keys file.")
+                    Text("Make a new key at the provider and turn off the old one. Then have your code get it from KeyDeck, with keydeck run.")
                         .font(skin.body(13, .medium)).fixedSize(horizontal: false, vertical: true)
                     Text("\(RadarPanel.tally(report)). Doesn't cover Git history, or folders like node_modules and build.")
                         .font(skin.body(11)).foregroundStyle(skin.soft).fixedSize(horizontal: false, vertical: true)

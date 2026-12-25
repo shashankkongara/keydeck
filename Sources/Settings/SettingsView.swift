@@ -368,21 +368,14 @@ struct PrivacyPane: View {
                 choice("Clear the clipboard after", Prefs.clearChoices, prefs.clearAfter) { prefs.clearAfter = $0 }
             }
             SettingRow(title: "Ask for Touch ID again after", help: "Showing or copying a key needs Touch ID or your Mac's password.", below: true) {
-                choice("Ask for Touch ID again after", Prefs.lockChoices, prefs.lockAfter) { prefs.lockAfter = $0; deck.lock() }
+                choice("Ask for Touch ID again after", Prefs.lockChoices, prefs.lockAfter) { prefs.lockAfter = $0 }
+            }
+            SettingRow(title: "Lock KeyDeck when you're away for", help: "Time in another app. It also locks when you close its window, and when your Mac sleeps or locks.", below: true) {
+                choice("Lock KeyDeck when you're away for", Prefs.awayChoices, prefs.awayAfter) { prefs.awayAfter = $0 }
             }
         }
-        SectionTitle("Where your keys are")
-        SettingGroup {
-            HStack(spacing: 14) {
-                Image(systemName: "doc.text").font(.system(size: 20, weight: .medium)).foregroundStyle(skin.mark).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text((deck.file.url.path as NSString).abbreviatingWithTildeInPath).font(skin.quietCode(13)).lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(deck.file.url.path)
-                    Text("A text file on this Mac. KeyDeck sends a key only to its own service, and only when you test it.").font(skin.body(12)).foregroundStyle(skin.soft).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                SkinButton("Show in Finder", symbol: "folder", small: true) { NSWorkspace.shared.activateFileViewerSelecting([deck.file.url]) }
-            }.padding(.vertical, 14)
-        }
+        VaultSettings(deck: deck)
+        CommandSettings(deck: deck)
     }
 
     private func choice(_ title: String, _ all: [Int], _ now: Int, _ set: @escaping (Int) -> Void) -> some View {

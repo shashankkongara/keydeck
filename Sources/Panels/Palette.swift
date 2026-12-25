@@ -33,6 +33,7 @@ struct PaletteView: View {
     private var commandRows: [Row] {
         PaletteCommand.allCases.compactMap { c -> (Int, Row)? in
             if c == .locked, deck.locked.isEmpty { return nil }
+            if c == .savedVault, deck.vault != .off { return nil }
             // Looking for a key that isn't shown finds the reason instead.
             let words = c == .locked ? c.keywords + " " + deck.locked.map { $0.name + " " + Provider.of($0.name).title }.joined(separator: " ") : c.keywords
             guard let m = Fuzzy.match(query, title: c.title, name: words) else { return nil }
@@ -284,23 +285,24 @@ struct PaletteView: View {
         case .add: deck.sheet = .add
         case .paste: deck.pasteFromClipboard()
         case .radar: deck.panel = .radar
-        case .lock: deck.lock(); deck.show("Locked")
+        case .lock: deck.lock()
         case .settings: openSettings()
         case .locked: deck.panel = .locked
+        case .savedVault: VaultFlow.shared.chooseCopy(deck) { if let why = $0 { deck.error = why } }
         }
     }
 }
 
 enum PaletteCommand: String, CaseIterable {
-    case add, paste, radar, lock, settings, locked
+    case add, paste, radar, lock, settings, locked, savedVault
     var title: String {
-        switch self { case .add: "Add a key"; case .paste: "Paste keys"; case .radar: "Leak Radar"; case .lock: "Lock now"; case .settings: "Settings"; case .locked: "Keys that need a look" }
+        switch self { case .add: "Add a key"; case .paste: "Paste keys"; case .radar: "Leak Radar"; case .lock: "Lock now"; case .settings: "Settings"; case .locked: "Keys that need a look"; case .savedVault: "Open a saved vault" }
     }
     var verb: String {
-        switch self { case .add: "Add a key"; case .paste: "Paste"; case .radar: "Open Leak Radar"; case .lock: "Lock now"; case .settings: "Open settings"; case .locked: "See why" }
+        switch self { case .add: "Add a key"; case .paste: "Paste"; case .radar: "Open Leak Radar"; case .lock: "Lock now"; case .settings: "Open settings"; case .locked: "See why"; case .savedVault: "Choose the file" }
     }
     var keywords: String {
-        switch self { case .add: "new create"; case .paste: "import env clipboard"; case .radar: "scan find copies security"; case .lock: "touch id hide"; case .settings: "theme font appearance preferences customize motion"; case .locked: "missing problem broken line file hidden" }
+        switch self { case .add: "new create"; case .paste: "import env clipboard"; case .radar: "scan find copies security"; case .lock: "touch id hide"; case .settings: "theme font appearance preferences customize motion"; case .locked: "missing problem broken line file hidden"; case .savedVault: "restore backup copy recovery code new mac encrypted" }
     }
     var detail: String {
         switch self {
@@ -309,15 +311,16 @@ enum PaletteCommand: String, CaseIterable {
         case .radar: "Looks through a folder for copies of your keys, so you know if one has slipped out."
         case .lock: "Hides any key on screen and asks for Touch ID again before the next copy."
         case .settings: "Choose a theme and fonts, and decide how long keys stay visible or copied."
-        case .locked: "Some lines in your keys file can't be read or changed for certain. See which, and why."
+        case .savedVault: "Use the copy of your vault that you saved, with your recovery code. Good for a new Mac."
+        case .locked: "Some lines can't be read or changed for certain. See which, and why."
         }
     }
     var symbol: String {
-        switch self { case .add: "plus"; case .paste: "doc.on.clipboard"; case .radar: "dot.radiowaves.left.and.right"; case .lock: "lock.fill"; case .settings: "slider.horizontal.3"; case .locked: "exclamationmark.triangle" }
+        switch self { case .add: "plus"; case .paste: "doc.on.clipboard"; case .radar: "dot.radiowaves.left.and.right"; case .lock: "lock.fill"; case .settings: "slider.horizontal.3"; case .locked: "exclamationmark.triangle"; case .savedVault: "externaldrive" }
     }
     /// Matches the menu shortcuts in App.swift.
     var shortcut: String? {
-        switch self { case .add: "⌘N"; case .paste: "⇧⌘V"; case .radar: "⇧⌘R"; case .lock: "⌘L"; case .settings: "⌘,"; case .locked: nil }
+        switch self { case .add: "⌘N"; case .paste: "⇧⌘V"; case .radar: "⇧⌘R"; case .lock: "⌘L"; case .settings: "⌘,"; case .locked, .savedVault: nil }
     }
 }
 

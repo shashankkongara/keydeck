@@ -90,6 +90,8 @@ struct ThemeOption: Identifiable {
     @Published var hideAfter: Int { didSet { store.set(hideAfter, forKey: "hideAfter") } }       // seconds
     @Published var clearAfter: Int { didSet { store.set(clearAfter, forKey: "clearAfter") } }
     @Published var lockAfter: Int { didSet { store.set(lockAfter, forKey: "lockAfter") } }       // 0 asks every time
+    @Published var awayAfter: Int { didSet { store.set(awayAfter, forKey: "awayAfter") } }       // locks KeyDeck after this long in another app
+    @Published var vaultOfferSeen: Bool { didSet { store.set(vaultOfferSeen, forKey: "vaultOfferSeen") } }
     @Published private var options: [String: Any] { didSet { store.set(options, forKey: "options") } }
 
     /// When the keys file was last changed, as KeyDeck last saw it.
@@ -98,19 +100,25 @@ struct ThemeOption: Identifiable {
         set { store.set(newValue?.timeIntervalSinceReferenceDate, forKey: "seenFile") }
     }
 
-    static let hideChoices = [10, 20, 60], clearChoices = [15, 45, 90], lockChoices = [0, 120, 600]
+    static let hideChoices = [10, 20, 60], clearChoices = [15, 45, 90], lockChoices = [0, 120, 600], awayChoices = [60, 300, 900]
     static let scaleRange = 0.9...1.25
 
     init() {
+        #if DEV
         let env = ProcessInfo.processInfo.environment
-        isDemo = env["KEYDECK_DEMO"] == "1" || Bundle.main.bundleIdentifier != "local.keydeck.app"
+        isDemo = true
         if isDemo {     // test builds never change the real settings
             store = UserDefaults(suiteName: "local.keydeck.demo")!
             if env["KEYDECK_KEEP"] != "1" { store.removePersistentDomain(forName: "local.keydeck.demo") }
         } else { store = .standard }
+        let picked = env["KEYDECK_THEME"]
+        #else
+        isDemo = false; store = .standard
+        let picked: String? = nil
+        #endif
         let saved = store
         func pick(_ key: String, _ ok: [Int], _ d: Int) -> Int { let v = saved.object(forKey: key) as? Int ?? d; return ok.contains(v) ? v : d }
-        theme = AppTheme(rawValue: env["KEYDECK_THEME"] ?? store.string(forKey: "theme") ?? "") ?? .holographic
+        theme = AppTheme(rawValue: picked ?? store.string(forKey: "theme") ?? "") ?? .holographic
         faces = store.dictionary(forKey: "faces") as? [String: String] ?? [:]
         let s = store.object(forKey: "textScale") as? Double ?? 1
         textScale = s.isFinite ? min(max(s, Self.scaleRange.lowerBound), Self.scaleRange.upperBound) : 1
@@ -120,6 +128,8 @@ struct ThemeOption: Identifiable {
         hideAfter = pick("hideAfter", Self.hideChoices, 20)
         clearAfter = pick("clearAfter", Self.clearChoices, 45)
         lockAfter = pick("lockAfter", Self.lockChoices, 120)
+        awayAfter = pick("awayAfter", Self.awayChoices, 300)
+        vaultOfferSeen = store.bool(forKey: "vaultOfferSeen")
         options = store.dictionary(forKey: "options") ?? [:]
     }
 

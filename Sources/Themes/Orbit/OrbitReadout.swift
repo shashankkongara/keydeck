@@ -103,7 +103,7 @@ struct OrbitReadout: View {
     private func confirm(_ title: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Engraved("Delete this key?", cap: 15, weight: 0.085).foregroundStyle(OrbitInk.text)
-            Text("\(title) will be removed from your keys file. You can't undo this.").font(OrbitType.prose(12.5)).foregroundStyle(OrbitInk.second).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+            Text("\(title) will be removed from your \(deck.place). You can't undo this.").font(OrbitType.prose(12.5)).foregroundStyle(OrbitInk.second).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
             HStack(spacing: 8) {
                 Button("Keep it") { withAnimation(calm ? nil : .easeOut(duration: 0.2)) { deck.pendingDelete = nil }; model.focusSky() }.buttonStyle(OrbitPlate(wide: true))
                 Button("Delete key") { model.confirmDelete() }.buttonStyle(OrbitPlate(kind: .danger, wide: true))
@@ -141,6 +141,7 @@ struct OrbitKeyForm: View {
                 Button("Cancel") { model.closeForm() }.buttonStyle(OrbitPlate(wide: true)).keyboardShortcut(.cancelAction).padding(.top, 12)
             } else { details }
         }
+        .savesAgain(if: problem != nil, save)
         .onChange(of: model.draftValue) { problem = nil }
     }
 

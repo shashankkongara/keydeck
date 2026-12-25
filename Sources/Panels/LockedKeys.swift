@@ -19,38 +19,20 @@ import SwiftUI
 struct LockedBar: View {
     let locked: [LockedKey]
     let open, putAway: () -> Void
-    @State private var hover = false
-    @Environment(\.skin) private var skin
+    var place = "file"
 
     var body: some View {
         let hidden = locked.filter { !$0.shown }.count
-        HStack(spacing: 0) {
-            Button(action: open) {
-                HStack(spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(skin.warn)
-                    SkinText(LockedNotice.title(locked), .label, 12, .semibold).fixedSize()
-                    Text(hidden == 0 ? "KeyDeck can't change \(locked.count == 1 ? "it" : "them")" : hidden == 1 ? "1 isn't shown here, but it's safe in your file" : "\(hidden) aren't shown here, but they're safe in your file")
-                        .font(skin.body(12)).foregroundStyle(skin.soft).lineLimit(1)
-                    Spacer(minLength: 8)
-                    SkinText("See why", .label, 12, .semibold).fixedSize().foregroundStyle(skin.mark)
-                }
-                .padding(.leading, 16).padding(.trailing, 10).frame(maxHeight: .infinity).contentShape(Rectangle())
-                .background(skin.veil.opacity(hover ? 0.08 : 0))
-            }
-            .buttonStyle(.plain).onHover { hover = $0 }
-            .accessibilityLabel("\(LockedNotice.title(locked)). See why")
-            Button(action: putAway) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(skin.soft).frame(width: 34).frame(maxHeight: .infinity).contentShape(Rectangle()) }
-                .buttonStyle(.plain).help("Hide this until something changes").accessibilityLabel("Hide this notice")
-        }
-        .frame(height: min(skin.s(30), 32))      // at 720x520 a theme still gets its full 520
-        .background { skin.base.overlay(Color.black.opacity(skin.isLight ? 0.05 : 0.2)) }
-        .overlay(alignment: .top) { SkinRule() }
+        NoticeBar(title: LockedNotice.title(locked),
+                  line: hidden == 0 ? "KeyDeck can't change \(locked.count == 1 ? "it" : "them")" : hidden == 1 ? "1 isn't shown here, but it's safe in your \(place)" : "\(hidden) aren't shown here, but they're safe in your \(place)",
+                  action: "See why", open: open, putAway: putAway)
     }
 }
 
 /// Each of those keys, where it is, and what stops KeyDeck. Names only, never values.
 struct LockedPanel: View {
     let locked: [LockedKey], file: URL
+    var encrypted = false       // in the vault, where a text editor is no help
     /// Saves a new value over a key's whole line. Returns what went wrong, or nil.
     let replace: (String, String) -> String?
     let close: () -> Void
@@ -64,15 +46,16 @@ struct LockedPanel: View {
         let one = locked.count == 1
         VStack(alignment: .leading, spacing: 0) {
             SkinHeading(LockedNotice.title(locked), 24)
-            Text("\(one ? "It's" : "They're") still safe in your keys file. KeyDeck can't be sure how to read or change \(one ? "this line" : "these lines"), so it leaves \(one ? "it" : "them") alone.")
+            Text("\(one ? "It's" : "They're") still safe in your \(encrypted ? "vault" : "keys file"). KeyDeck can't be sure how to read or change \(one ? "this line" : "these lines"), so it leaves \(one ? "it" : "them") alone.")
                 .font(skin.body(13)).foregroundStyle(skin.soft).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 7)
             ScrollView { VStack(spacing: 8) { ForEach(locked) { row($0) } }.padding(2) }
                 .scrollBounceBehavior(.basedOnSize).frame(maxHeight: min(CGFloat(locked.count) * (skin.s(58) + 8) - 4 + (editing == nil ? 0 : 84), 236)).padding(.top, 14)
-            Text(locked.allSatisfy(\.replaceable) ? "Replace \(one ? "it" : "each one") here with a fresh copy of the key, or correct the line in a text editor. KeyDeck reads the file again when you come back."
+            Text(encrypted ? (locked.allSatisfy(\.replaceable) ? "Replace \(one ? "it" : "each one") here with a fresh copy of the key." : "\(locked.contains(where: \.replaceable) ? "Replace the ones you can with a fresh copy of the key. " : "")Lines that can't be replaced need a text editor. Turn encryption off in Settings, correct them, then encrypt again.")
+                 : locked.allSatisfy(\.replaceable) ? "Replace \(one ? "it" : "each one") here with a fresh copy of the key, or correct the line in a text editor. KeyDeck reads the file again when you come back."
                  : "\(locked.contains(where: \.replaceable) ? "Replace the ones you can with a fresh copy of the key. For the rest" : "To fix \(one ? "it" : "them")"), open the file in a text editor, correct the line and save. KeyDeck reads the file again when you come back.")
                 .font(skin.body(13, .medium)).lineSpacing(2).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
             HStack(spacing: 10) {
-                SkinButton("Show in Finder", symbol: "folder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                if !encrypted { SkinButton("Show in Finder", symbol: "folder") { NSWorkspace.shared.activateFileViewerSelecting([file]) } }
                 Spacer()
                 SkinButton("Done", .main, action: close).keyboardShortcut(editing == nil ? .defaultAction : nil)
             }.padding(.top, 16)
@@ -80,6 +63,7 @@ struct LockedPanel: View {
         .padding(24).frame(width: 540)
         .skinSurface(glow: [skin.warn, skin.haze[1]])
         .background { Button("Close", action: close).keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
+        .savesAgain(if: problem != nil) { if let k = locked.first(where: { $0.name == editing }) { save(k) } }
         .accessibilityElement(children: .contain).accessibilityLabel(LockedNotice.title(locked)).accessibilityAddTraits(.isModal)
     }
 

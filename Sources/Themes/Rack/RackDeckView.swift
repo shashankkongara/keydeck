@@ -32,7 +32,7 @@ struct RackDeckView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var px
 
-    private var modal: Bool { deck.sheet != nil || deck.pendingDelete != nil || deck.panel != nil || deck.renaming != nil || deck.error != nil }
+    private var modal: Bool { deck.sheet != nil || deck.pendingDelete != nil || deck.panel != nil || deck.renaming != nil || deck.error != nil || deck.note != nil }
     private var still: Bool { reduceMotion || prefs.motion == .still }
     private var liftedEntry: KeyEntry? { deck.entries.first { $0.name == lifted } }
     private var current: KeyEntry? { deck.entries.first { $0.name == lifted ?? selected } }
@@ -54,7 +54,7 @@ struct RackDeckView: View {
                     TagBack(deck: deck, entry: e, layout: l, still: still, press: { rack.pressed = $0 }, putBack: putBack).id(e.name).transition(.opacity)
                 }
                 sheet(l)
-                if let e = deck.pendingDelete { DeleteCard(title: deck.title(e.name), entry: e, layout: l, cancel: { deck.pendingDelete = nil }, confirm: { remove(e) }).transition(.opacity) }
+                if let e = deck.pendingDelete { DeleteCard(place: deck.place, title: deck.title(e.name), entry: e, layout: l, cancel: { deck.pendingDelete = nil }, confirm: { remove(e) }).transition(.opacity) }
                 if let t = deck.toast { Slip(text: t, width: g.size.width).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 16) }
             }
             .transaction { if still { $0.animation = nil } }

@@ -33,11 +33,22 @@ enum KeyFileError: LocalizedError, Equatable {
     }
 }
 
+/// Turns a file's bytes into env text and back. The plain file needs none; the vault has one.
+protocol KeyCodec {
+    /// `file` is nil when there is none.
+    func read(_ file: Data?) throws -> Data
+    func write(_ text: Data, over old: Data?) throws -> Data
+    /// Just before `old` is replaced, while no other KeyDeck can save.
+    func keep(_ old: Data) throws
+}
+extension KeyCodec { func keep(_ old: Data) throws {} }
+
 /// Reads and edits a NAME='value' file. Every edit re-reads the file first, changes only its own
 /// bytes, and checks before saving that everything else still reads the same.
 struct KeyFile {
     let url: URL
     let notesURL: URL?   // agent instructions holding an "- Available names:" line
+    var codec: KeyCodec?
 
     /// When the file last changed on disk.
     var modified: Date? { (try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path))?[.modificationDate] as? Date }
@@ -62,12 +73,15 @@ struct KeyFile {
     func contents() throws -> (entries: [KeyEntry], locked: [LockedKey]) {
         let target = PrivateFile.target(of: url)
         PrivateFile.sweep(target.deletingLastPathComponent())
-        guard let (data, _) = try PrivateFile.read(target) else { return ([], []) }
-        let keys = try Self.text(data).keys()
+        let file = try PrivateFile.read(target)?.0
+        if file == nil, codec == nil { return ([], []) }
+        let keys = try text(file).keys()
         return (keys.compactMap { k in k.item.value.map { KeyEntry(name: k.item.name, value: $0) } }, keys.compactMap(Self.locked))
     }
 
-    private static func text(_ d: Data) throws -> EnvText {
+    private func text(_ file: Data?) throws -> EnvText { try Self.text(codec?.read(file) ?? file ?? Data()) }
+
+    static func text(_ d: Data) throws -> EnvText {
         guard String(validating: d, as: UTF8.self) != nil else { throw KeyFileError.unreadable }
         return EnvText([UInt8](d))
     }
@@ -129,12 +143,15 @@ struct KeyFile {
         let until = PrivateFile.deadline()       // for the file and the notes together
         do {
             try PrivateFile.update(url, until: until) { old in
-                var text = try Self.text(old ?? Data())
+                var text = try text(old)
                 guard try change(&text) else { return nil }
                 guard text.survivesReading() else { throw KeyFileError.unsafe }
-                return Data(text.bytes)
+                guard let codec else { return Data(text.bytes) }
+                let new = try codec.write(Data(text.bytes), over: old)
+                if let old { try codec.keep(old) }
+                return new
             }
-        } catch let e as KeyFileError { throw e } catch { throw KeyFileError.writeFailed(error.localizedDescription) }
+        } catch let e as KeyFileError { throw e } catch let e as VaultError { throw e } catch { throw KeyFileError.writeFailed(error.localizedDescription) }
         syncNotes(until)
     }
 
@@ -143,7 +160,7 @@ struct KeyFile {
     /// Keeps the agents' list of key names current. Writes names only, never values,
     /// and leaves anything else on that line alone.
     private func syncNotes(_ until: UInt64) {
-        guard let notesURL, let data = try? Data(contentsOf: PrivateFile.target(of: url)), let text = try? Self.text(data) else { return }
+        guard let notesURL, let data = try? Data(contentsOf: PrivateFile.target(of: url)), let text = try? text(data) else { return }
         let names = text.keys().map(\.item.name)
         try? PrivateFile.update(notesURL, create: false, keepMode: true, until: until) { old in
             guard let old, let s = String(validating: old, as: UTF8.self) else { return nil }
@@ -254,6 +271,42 @@ enum PrivateFile {
         }
     }
 
+    /// Does something while no KeyDeck is saving in this folder. Not to be nested with `update` in the same folder.
+    static func alone<T>(in dir: URL, until deadline: UInt64 = deadline(), _ work: () throws -> T) throws -> T {
+        let lock = open(dir.path, O_RDONLY | O_CLOEXEC)
+        defer { if lock >= 0 { close(lock) } }
+        while lock >= 0, flock(lock, LOCK_EX | LOCK_NB) != 0 {
+            guard errno == EWOULDBLOCK || errno == EINTR else { break }      // this disk has no locks
+            if DispatchTime.now().uptimeNanoseconds > deadline { throw KeyFileError.busy }
+            usleep(.random(in: 500...4000))
+        }
+        return try work()
+    }
+
+    /// Puts a file in place in one step, whatever was there. Only inside `alone` or `update`, as it doesn't look for other savers.
+    static func replace(_ data: Data, at url: URL) throws {
+        let tmp = url.deletingLastPathComponent().appendingPathComponent(prefix + UUID().uuidString)
+        try fresh(data, at: tmp)
+        guard rename(tmp.path, url.path) == 0 else { let e = errno; unlink(tmp.path); throw KeyFileError.writeFailed(String(cString: strerror(e))) }
+    }
+    /// A new private file, complete on the disk. Never writes over one.
+    static func fresh(_ data: Data, at url: URL) throws {
+        let fd = open(url.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw KeyFileError.writeFailed(errno == EEXIST ? "there's already a file with that name." : "\(String(cString: strerror(errno))).") }
+        let h = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        do { try h.write(contentsOf: data); try h.synchronize(); try h.close() } catch { unlink(url.path); throw KeyFileError.writeFailed(error.localizedDescription) }
+    }
+
+    /// Waits until a file and its folder's list are really on the disk, not just on their way there.
+    static func settle(_ url: URL) throws {
+        for p in [url.path, url.deletingLastPathComponent().path] {
+            let fd = open(p, O_RDONLY | O_CLOEXEC)
+            guard fd >= 0 else { throw KeyFileError.unreadable }
+            defer { close(fd) }
+            guard fcntl(fd, F_FULLFSYNC) == 0 || fsync(fd) == 0 else { throw KeyFileError.writeFailed(String(cString: strerror(errno))) }
+        }
+    }
+
     static func deadline() -> UInt64 { DispatchTime.now().uptimeNanoseconds + 400_000_000 }
 
     /// Removes copies left by a KeyDeck that was killed while saving, if nobody is saving now.
@@ -266,15 +319,16 @@ enum PrivateFile {
     }
 
     /// Only files with KeyDeck's own naming, that are plain files of this user and older than a minute.
-    private static func leftovers(_ dir: URL) -> [String] {
+    private static func leftovers(_ dir: URL, olderThan age: Int = stale) -> [String] {
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { n in
             guard n.hasPrefix(prefix), n.range(of: "\\A\\.keydeck-[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\\z", options: .regularExpression) != nil else { return false }
             var s = stat()
             guard lstat(dir.appendingPathComponent(n).path, &s) == 0, s.st_mode & S_IFMT == S_IFREG, s.st_uid == getuid() else { return false }
-            return max(s.st_mtimespec.tv_sec, s.st_ctimespec.tv_sec) < time(nil) - stale
+            return max(s.st_mtimespec.tv_sec, s.st_ctimespec.tv_sec) < time(nil) - age
         }
     }
-    private static func removeLeftovers(_ dir: URL) { for n in leftovers(dir) { unlink(dir.appendingPathComponent(n).path) } }
+    /// `olderThan: -2` takes all of them, which is safe only inside `alone`.
+    static func removeLeftovers(_ dir: URL, olderThan age: Int = stale) { for n in leftovers(dir, olderThan: age) { unlink(dir.appendingPathComponent(n).path) } }
     private static let prefix = ".keydeck-"
     nonisolated(unsafe) static var stale = 60      // seconds; tests change it
 

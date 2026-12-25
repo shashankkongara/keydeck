@@ -4,7 +4,8 @@ import SwiftUI
 struct ThemeHost: View {
     @ObservedObject var deck: Deck
     @ObservedObject private var prefs = Prefs.shared
-    @ObservedObject private var notice = LockedNotice.shared
+    @ObservedObject private var vault = VaultFlow.shared
+    @ObservedObject private var held = HeldSave.shared
     @State private var shown = Prefs.shared.theme       // trails prefs.theme while the veil is closed
     @State private var veil: AppTheme?
     @State private var curtain: Task<Void, Never>?
@@ -12,29 +13,52 @@ struct ThemeHost: View {
     @FocusState private var onTop: Bool
     @Environment(\.accessibilityReduceMotion) private var reduce
 
-    private enum Layer: Equatable { case error(String), rename(KeyEntry), importing([ImportCandidate]), palette, radar, locked }
+    private enum Layer: Equatable { case error(String), note(String), rename(KeyEntry), importing([ImportCandidate]), palette, radar, locked, vault, olderCode
+        /// The same panel keeps its place, and what was typed in it, when another opens on top.
+        var id: String { switch self { case .error: "error"; case .note: "note"; case .rename: "rename"; case .importing: "importing"; case .palette: "palette"; case .radar: "radar"; case .locked: "locked"; case .vault: "vault"; case .olderCode: "olderCode" } }
+    }
 
     private var layer: Layer? {
         if let e = deck.error { return .error(e) }
+        if let n = deck.note, deck.panel != .vault { return .note(n) }       // the vault's own screens show it themselves
+        if deck.saveNeedsNewCode, deck.isOpen { return .olderCode }
+        if deck.panel == .vault { return deck.isOpen ? .vault : nil }
         if let k = deck.renaming { return .rename(k) }
         if case .importKeys(let found)? = deck.sheet { return .importing(found) }
-        switch deck.panel { case .palette: return .palette; case .radar: return .radar; case .locked: return deck.locked.isEmpty ? nil : .locked; case nil: return nil }
+        switch deck.panel { case .palette: return .palette; case .radar: return .radar; case .locked: return deck.locked.isEmpty ? nil : .locked; case .vault, nil: return nil }
     }
+    /// A form that waits underneath, so nothing typed in it is lost.
+    private var under: Layer? {
+        switch layer {
+        case .error, .note, .olderCode, .vault:
+            if case .importKeys(let found)? = deck.sheet { return .importing(found) }
+            if !deck.locked.isEmpty, deck.panel == .locked || held.panel == .locked { return .locked }
+            return layer != .vault && deck.panel == .vault && deck.isOpen ? .vault : nil
+        default: return nil
+        }
+    }
+    private var layers: [Layer] { [under, layer].compactMap { $0 } }
 
     private var still: Bool { reduce || prefs.motion == .still }
 
     var body: some View {
         ZStack {
             VStack(spacing: 0) {
-                theme.id(shown)
-                if notice.shows(deck.locked) { LockedBar(locked: deck.locked, open: { deck.panel = .locked }, putAway: { notice.putAway(deck.locked) }).transition(.opacity) }
+                if case .trouble(let why) = deck.vault { VaultTroubleScreen(deck: deck, message: why) } else if deck.isOpen { theme.id(shown) } else { LockScreen(deck: deck) }
+                DeckNotice(deck: deck)
             }
                 .disabled(layer != nil)         // also keeps the theme's own shortcuts from firing underneath
                 .accessibilityHidden(layer != nil)
-            if let layer { panel(layer).transition(.opacity) }
+            ForEach(layers, id: \.id) { l in panel(l).disabled(l != layer).accessibilityHidden(l != layer).transition(.opacity) }
             if dropping { DropHint().transition(.opacity) }
             if let veil { PanelSkin.of(veil).base.ignoresSafeArea().transition(.opacity).accessibilityHidden(true) }
         }
+        #if PRACTICE
+        .overlay(alignment: .top) {
+            Text("Practice: made-up keys").font(.system(size: 11, weight: .bold)).foregroundStyle(.black).padding(.horizontal, 10).frame(height: 20)
+                .background(Capsule().fill(.yellow)).padding(.top, 6).allowsHitTesting(false)
+        }
+        #endif
         .skinned()
         .animation(still ? nil : .snappy(duration: 0.2), value: layer)
         .animation(still ? nil : .easeOut(duration: 0.15), value: dropping)
@@ -43,6 +67,11 @@ struct ThemeHost: View {
         .onPasteCommand(of: [.utf8PlainText, .plainText]) { _ in if clear { deck.pasteFromClipboard() } }     // from the Edit menu
         .onDrop(of: [.fileURL, .plainText], delegate: KeysDrop(open: clear, over: $dropping, take: take))
         .onChange(of: deck.locked) { if deck.locked.isEmpty, deck.panel == .locked { deck.panel = nil } }      // fixed while the list was open
+        .onAppear { if deck.isOpen { deck.lock() }; if NSApp.isActive { deck.arrived() } }       // every opening of the window asks again
+        .onChange(of: deck.isOpen) { if deck.isOpen { vault.unlocked(deck) } else { held.locked(); vault.locked() } }
+        .onChange(of: deck.entries) { old, new in if !old.isEmpty, !new.isEmpty { CopyReminder.shared.changed(deck) } }
+        .onChange(of: deck.saveNeedsNewCode) { if deck.saveNeedsNewCode { held.asked() } }
+        .onChange(of: deck.panel) { old, new in if old == .vault, new != .vault, deck.isOpen { vault.left() } }
         .onChange(of: clear) { if !clear { dropping = false } }
         .onChange(of: prefs.theme) { change(to: prefs.theme) }
         .preferredColorScheme(PanelSkin.now.isLight ? .light : .dark)
@@ -75,7 +104,7 @@ struct ThemeHost: View {
     // MARK: pasting and dropping keys
 
     /// Nothing is open that a paste or a drop could belong to instead.
-    private var clear: Bool { layer == nil && deck.sheet == nil && deck.pendingDelete == nil }
+    private var clear: Bool { deck.isOpen && !deck.inTrouble && layer == nil && deck.sheet == nil && deck.pendingDelete == nil }
 
     /// Command-V anywhere in the window. In a text box it's an ordinary paste.
     private var paste: some View {
@@ -102,34 +131,41 @@ struct ThemeHost: View {
     // MARK: panels
 
     private func panel(_ l: Layer) -> some View {
-        ZStack(alignment: l == .palette ? .top : .center) {
+        let shut = { close(l) }
+        return ZStack(alignment: l == .palette ? .top : .center) {
             Color.black.opacity(PanelSkin.now.isLight ? 0.42 : 0.58).ignoresSafeArea().contentShape(Rectangle())
-                .onTapGesture { if outside(l) { close() } }
+                .onTapGesture { if outside(l) { close(l) } }
                 .accessibilityLabel("Close").accessibilityAddTraits(.isButton).accessibilityHidden(!outside(l))
             Group {
                 switch l {
-                case .palette: PaletteView(deck: deck, close: close).padding(.top, 60).padding(.bottom, 14)
-                case .radar: RadarView(deck: deck, close: close).padding(.vertical, 16)
-                case .importing(let found): ImportPanel(deck: deck, found: found, skipped: deck.skippedNames, close: close).id(found.map(\.name)).padding(.vertical, 16)
-                case .locked: LockedPanel(locked: deck.locked, file: deck.file.url, replace: { deck.save($0, $1) }, close: close).padding(.vertical, 16)
-                case .rename(let k): RenamePanel(deck: deck, entry: k, close: close).id(k.name)
-                case .error(let m): ErrorPanel(message: m, close: close)
+                case .palette: PaletteView(deck: deck, close: shut).padding(.top, 60).padding(.bottom, 14)
+                case .radar: RadarView(deck: deck, close: shut).padding(.vertical, 16)
+                case .importing(let found): ImportPanel(deck: deck, found: found, skipped: deck.skippedNames, close: shut).id(found.map(\.name)).padding(.vertical, 16)
+                case .locked: LockedPanel(locked: deck.locked, file: deck.file.url, encrypted: deck.vault == .on, replace: { deck.save($0, $1) }, close: shut).padding(.vertical, 16)
+                case .vault: VaultPanel(deck: deck, flow: vault).padding(.vertical, 14)
+                case .rename(let k): RenamePanel(deck: deck, entry: k, close: shut).id(k.name)
+                case .note(let m): NotePanel(message: m, close: shut)
+                case .error(let m): ErrorPanel(message: m, close: shut)
+                case .olderCode: OlderCodePanel(deck: deck)
                 }
             }.padding(.horizontal, 24)
         }
         .focusable().focusEffectDisabled().focused($onTop)      // so arrow keys and Escape stay up here
         .onAppear { if l != .palette { onTop = true } }
-        .onExitCommand(perform: close)
+        .onExitCommand(perform: shut)
     }
 
     /// A click outside closes what holds no typing.
     private func outside(_ l: Layer) -> Bool { l == .palette || l == .radar || l == .locked }
 
-    private func close() {
-        switch layer {
+    private func close(_ l: Layer) {
+        switch l {
         case .error: deck.error = nil
+        case .note: deck.note = nil
         case .rename: deck.renaming = nil
         case .importing: deck.sheet = nil
+        case .vault: vault.close(deck)
+        case .olderCode: held.goBack(deck)
         default: deck.panel = nil
         }
     }

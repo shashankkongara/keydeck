@@ -73,6 +73,7 @@ struct ImportPanel: View {
         .padding(26).frame(width: 560)
         .skinSurface(glow: rows.first.map { Provider.of($0.clean).colors } ?? [])
         .accessibilityElement(children: .contain).accessibilityLabel("Import keys").accessibilityAddTraits(.isModal)
+        .savesAgain(if: !failures.isEmpty, save)
         .task { try? await Task.sleep(for: .milliseconds(60)); focus = rows.first { $0.name.isEmpty }?.id }
     }
 

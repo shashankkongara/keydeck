@@ -39,7 +39,7 @@ struct ConsoleDeckView: View {
         if deck.pendingDelete != nil { return true }
         switch deck.sheet { case .add, .replace: return true; default: return false }
     }
-    private var busy: Bool { plateUp || deck.sheet != nil || deck.panel != nil || deck.renaming != nil || deck.error != nil }
+    private var busy: Bool { plateUp || deck.sheet != nil || deck.panel != nil || deck.renaming != nil || deck.error != nil || deck.note != nil }
 
     var body: some View {
         GeometryReader { geo in
@@ -471,7 +471,7 @@ struct ConsoleDeckView: View {
             }
             Group {
                 if let e = deck.pendingDelete {
-                    AskPlate(title: "Delete \(deck.title(e.name))?", message: "This removes \(e.name) from your keys file. You can't undo it.", confirm: "Delete") { deck.pendingDelete = nil } action: { reallyDelete(e) }
+                    AskPlate(title: "Delete \(deck.title(e.name))?", message: "This removes \(e.name) from your \(deck.place). You can't undo it.", confirm: "Delete") { deck.pendingDelete = nil } action: { reallyDelete(e) }
                 } else if case .add = deck.sheet {
                     KeyPlate(deck: deck, replacing: nil, compact: small) { pick($0, printing: true) }
                 } else if case .replace(let n) = deck.sheet {

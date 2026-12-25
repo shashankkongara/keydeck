@@ -93,6 +93,7 @@ struct KeyPlate: View {
             #endif
             focus = 1        // hidden, so pasting straight away is safe, and the key often names its service
         }
+        .savesAgain(if: error != nil, save)
         .onChange(of: value) { error = nil; recognize() }
         .onChange(of: typed) {
             error = nil; spot = 0
@@ -204,7 +205,7 @@ struct KeyPlate: View {
     @ViewBuilder private var check: some View {
         if let error { line(.bad, error) }
         else if let moved { line(.info, moved.note + (name.isEmpty && !moved.value.isEmpty ? " Now choose its service." : "")) }
-        else if clean.isEmpty { line(.off, exists ? "You already have this key. Saving replaces it." : "Stored in your keys file, on this Mac only.") }
+        else if clean.isEmpty { line(.off, exists ? "You already have this key. Saving replaces it." : "Stored in your \(deck.place), on this Mac only.") }
         else if !name.isEmpty, let why = service.problem(with: clean) { line(.warn, why + ". You can still save it.") }
         else if service.vouches(for: clean) { line(.fair, "Format looks right." + (exists ? " Saving replaces the old key." : "")) }
         else { line(.off, "No known format to check for this one.") }

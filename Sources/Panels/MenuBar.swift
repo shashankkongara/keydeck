@@ -39,7 +39,18 @@ struct MenuBarView: View {
                     }
             }.padding(.horizontal, 16).frame(height: 48)
             SkinRule()
-            if rows.isEmpty {
+            if deck.inTrouble {
+                VStack(spacing: 10) {
+                    SkinHeading("Your vault needs a look", 15)
+                    SkinButton("Open KeyDeck", .main) { openWindow(id: "main"); front() }
+                }.padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: 132)
+            } else if !deck.isOpen {
+                VStack(spacing: 10) {
+                    SkinHeading("KeyDeck is locked", 15)
+                    SkinButton("Unlock", symbol: "touchid", .main) { Task { await deck.open(briefly: NSApp.deckWindow == nil) } }
+                    Text("Open this menu again afterward.").font(skin.body(12)).foregroundStyle(skin.soft)
+                }.padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: 132)
+            } else if rows.isEmpty {
                 VStack(spacing: 4) {
                     SkinHeading(deck.entries.isEmpty ? "No keys yet" : "Nothing matches “\(query)”", 15)
                     Text(deck.entries.isEmpty ? "Open KeyDeck to add one." : "Try a service or part of a name.").font(skin.body(12)).foregroundStyle(skin.soft)

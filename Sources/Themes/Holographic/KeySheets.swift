@@ -9,8 +9,11 @@ private struct SheetFace: ViewModifier {
                 ZStack {
                     Theme.panel
                     RadialGradient(colors: [(colors.first ?? .clear).opacity(0.3), .clear], center: .topLeading, startRadius: 0, endRadius: 420)
-                }.ignoresSafeArea().animation(.easeOut(duration: 0.25), value: colors)
+                }.animation(.easeOut(duration: 0.25), value: colors)
             }
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.14)))
+            .shadow(color: .black.opacity(0.5), radius: 30, y: 14)
             .tracksFoilLight()
             .preferredColorScheme(.dark)
     }
@@ -77,7 +80,6 @@ struct KeySheet: View {
     let deck: Deck
     @ObservedObject private var prefs = Prefs.shared
     @State private var target: String?         // the key being replaced
-    @Environment(\.dismiss) private var dismiss
     @State private var query = ""              // finds a service, or becomes the key's own name
     @State private var choice: String?         // the name picked: a service's usual one, or the person's own
     @State private var picked = false          // the person chose, so stop guessing
@@ -116,7 +118,7 @@ struct KeySheet: View {
                 note.frame(minHeight: 32, alignment: .top)
                 HStack(spacing: 10) {
                     Spacer()
-                    Button { dismiss() } label: { HoloLabel("Cancel") }.buttonStyle(Glass()).keyboardShortcut(.cancelAction)
+                    Button(action: close) { HoloLabel("Cancel") }.buttonStyle(Glass()).keyboardShortcut(.cancelAction)
                     if exists {
                         Button { target = name; error = nil; focus = .value } label: { HoloLabel("Replace it instead") }.buttonStyle(Pill(tint: Theme.warn))
                     } else {
@@ -126,9 +128,11 @@ struct KeySheet: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(minHeight: 238).fixedSize(horizontal: false, vertical: true).padding(26).frame(width: 712)
+        .frame(minHeight: 238).fixedSize(horizontal: false, vertical: true).padding(26).frame(maxWidth: 712)
         .modifier(SheetFace(colors: provider.colors))
+        .accessibilityElement(children: .contain).accessibilityLabel(heading).accessibilityAddTraits(.isModal)
         .onAppear { focus = .value; if !query.isEmpty { typed() } }
+        .savesAgain(if: error != nil, save)
         .onChange(of: value) { error = nil; guess() }
         .onChange(of: query) { typed() }
     }
@@ -235,7 +239,7 @@ struct KeySheet: View {
         else if let moved { SheetNote(text: moved.note + (name.isEmpty && !moved.value.isEmpty ? " Now pick its service." : ""), symbol: "info.circle", color: Theme.warn) }
         else if exists { SheetNote(text: "You already have \(name). Replace it, or pick another name.", symbol: "exclamationmark.triangle.fill", color: Theme.warn) }
         else if !clean.isEmpty, !name.isEmpty, let p = provider.problem(with: clean) { SheetNote(text: "\(p). You can still save it.", symbol: "exclamationmark.triangle.fill", color: Theme.warn) }
-        else if target != nil { SheetNote(text: "Your old key is removed from the keys file when you save.", symbol: "info.circle", color: Theme.dim) }
+        else if target != nil { SheetNote(text: "Your old key is removed from your \(deck.place) when you save.", symbol: "info.circle", color: Theme.dim) }
         else if name.isEmpty { SheetNote(text: "Paste a key and KeyDeck picks the service if it knows it.", symbol: "info.circle", color: Theme.dim) }
         else { SheetNote(text: "Your agents will find it as \(name).", symbol: "info.circle", color: Theme.dim) }
     }
@@ -276,6 +280,7 @@ struct KeySheet: View {
         if name.isEmpty, !clean.isEmpty { focus = .search; return }
         guard !name.isEmpty, !clean.isEmpty, !exists, PastedKey.find(name) == nil else { return }
         error = deck.save(name, clean)
-        if error == nil { dismiss() }
+        if error == nil { close() }
     }
+    private func close() { value = ""; deck.sheet = nil }
 }

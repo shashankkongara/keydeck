@@ -1,6 +1,6 @@
 # KeyDeck
 
-A Mac app for the API keys your scripts and AI agents use. It edits a plain `NAME='value'` env file, so you never have to open that file in a text editor, and it comes in four very different looks.
+A Mac app for the API keys your scripts and AI agents use. It keeps them in an encrypted vault or a plain env file, locks behind Touch ID, and comes in four very different looks.
 
 ![The four KeyDeck themes with made-up keys](docs/themes.png)
 
@@ -20,6 +20,7 @@ Switch in Settings (⌘,). Each theme has its own options, and you can choose an
 ## What it does
 
 - **Add, replace, rename and delete keys** without worrying about quotes or formatting
+- **Locked until you open it** with Touch ID or your Mac password. No key is loaded before that, and KeyDeck locks again when you close it, step away, or your Mac sleeps
 - **Show or copy a key** after Touch ID or your Mac password. Shown keys hide again, and copied keys clear from the clipboard and stay on this Mac
 - **Test a key** with its own service to see whether it still works
 - **Recognize services**: more than 80 are known, most with their logo
@@ -42,7 +43,27 @@ cp -R build/KeyDeck.app /Applications/
 
 ## Where keys are stored
 
-Keys are saved in `~/.secrets/keys.env`. KeyDeck writes the file so that only your Mac user account can read it, and creates it when you save your first key.
+KeyDeck can keep your keys in one of two ways.
+
+### The encrypted vault (recommended)
+
+Turn it on in Settings > Privacy. Your keys are encrypted with a key held in your Mac's security chip, and only Touch ID or your Mac password opens them. The plain text file is removed once KeyDeck has opened the vault both ways and compared every key.
+
+You'll get a **recovery code** during setup, and KeyDeck offers to **save a copy of the vault**. Keep both somewhere other than this Mac. If the Mac is lost or erased, you need the code *and* a copy of the vault to get your keys back. The copy is encrypted, so iCloud Drive or a USB stick is fine, but it doesn't update by itself: save a new one after you add keys.
+
+On a new Mac, choose **Open a saved vault…** in KeyDeck and enter the code.
+
+Scripts and AI agents ask for keys with the `keydeck` command, and you approve each time:
+
+```bash
+keydeck run --keys OPENAI_API_KEY -- python3 main.py
+```
+
+The program gets the keys as environment variables. When something other than a terminal reads the output, such as an AI agent, KeyDeck looks for your keys in it and hides the ones it recognizes. That prevents accidents, but a program can still disguise a key on purpose, so approve only commands you trust. It also leaves out settings that could redirect a program or run hidden code with your keys, such as `HTTPS_PROXY` and `OPENAI_BASE_URL`, and lists what it left out. Keep one with `--keep-env NAME`. [VAULT.md](VAULT.md) lists what the filter misses. `keydeck list` shows the names of your keys, and no command prints a key. Settings > Privacy can add the command to your terminal and has instructions to copy into `CLAUDE.md`.
+
+### A plain file
+
+Without the vault, keys are saved in `~/.secrets/keys.env`. Only your Mac user account can read the file, but that includes **every program and agent you run**.
 
 In Python (after `pip install python-dotenv`):
 
@@ -68,8 +89,12 @@ If `~/.claude/CLAUDE.md` has a line starting with `- Available names:`, KeyDeck 
 ## Privacy and security
 
 - **Going online:** KeyDeck connects to the internet only when you click Test, and sends that key only to its own service. Services that can't be checked harmlessly have no Test button.
-- **What Touch ID protects:** only what KeyDeck shows and copies. **The keys file is plain text**, so any program or agent running as you can read it. That is what lets your scripts use the keys, but it means KeyDeck is not an encrypted vault. Use keys with low spending limits, and keep your most sensitive passwords in a password manager.
+- **What the vault protects:** your stored keys. A program, a backup or someone who copies the file can't read them.
+- **Approve with care:** other programs can also show a Touch ID prompt and ask for the vault. Approve only when you've just done something in KeyDeck or started a command yourself.
+- **What it can't do:** take back a key you've given to a program, stop harmful software that already controls your Mac, or remove old copies of the plain file from backups. If a key was in a plain file, making a new one at its service is the only complete cure.
 - **What Leak Radar checks:** readable text files as they are now. It doesn't look through Git history, or in folders such as `node_modules` and `build`.
+
+The full design is in [VAULT.md](VAULT.md). It hasn't had a professional security audit.
 
 ## Code
 
@@ -78,9 +103,10 @@ If `~/.claude/CLAUDE.md` has a line starting with `- Available names:`, KeyDeck 
 | `Sources/Core` | The keys file, testing, import, Leak Radar, settings and logos |
 | `Sources/Themes` | The four themes |
 | `Sources/Panels`, `Sources/Settings` | Search, Leak Radar, import, menu bar and the Settings window |
+| `CLI` | The `keydeck` command |
 | `Tests` | Tests, using made-up keys |
 
-`./dev.sh <folder>` makes a test build that uses only made-up keys and a private clipboard. `DESIGN.md` has the design rules.
+`./dev.sh <folder>` makes a test build that uses only made-up keys and a private clipboard. `./practice.sh` builds a separate app for trying the vault with real Touch ID and made-up keys. [How it works](docs/HOW-IT-WORKS.md), [lessons learned](docs/LESSONS.md), the [design rules](DESIGN.md) and [files for a Claude project](docs/claude-project/README.md) explain the rest.
 
 ## Logos
 

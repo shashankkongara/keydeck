@@ -89,6 +89,7 @@ struct RackKeyCard: View {
             }
         }
         .position(x: r.midX, y: replacing != nil ? r.midY : RackSize.header + (layout.size.height - RackSize.header) / 2)
+        .savesAgain(if: error != nil, save)
         .onAppear {
             field = replacing == nil ? 0 : 2
             #if DEV
@@ -191,11 +192,12 @@ struct RackKeyCard: View {
 }
 
 struct DeleteCard: View {
+    var place = "keys file"
     let title: String, entry: KeyEntry, layout: RackLayout, cancel: () -> Void, confirm: () -> Void
     var body: some View {
         Card(title: "Delete \(title)?", width: 400) {
             VStack(alignment: .leading, spacing: 18) {
-                Text("This removes \(Text(entry.name).font(RackInk.code(13))) from your keys file. You can't undo it here. The key itself keeps working until you turn it off with \(Provider.of(entry.name).title).")
+                Text("This removes \(Text(entry.name).font(RackInk.code(13))) from your \(place). You can't undo it here. The key itself keeps working until you turn it off with \(Provider.of(entry.name).title).")
                     .font(RackInk.ui(14, .medium)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Spacer()

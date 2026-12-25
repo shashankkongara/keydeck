@@ -43,6 +43,27 @@ struct RenamePanel: View {
     private func save() { if PastedKey.find(text) != nil { text = ""; notice = true; return }; deck.setLabel(entry.name, text); close() }
 }
 
+/// Worth knowing, but nothing went wrong.
+struct NotePanel: View {
+    let message: String
+    let close: () -> Void
+    @Environment(\.skin) private var skin
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Image(systemName: "info.circle").font(.system(size: 20, weight: .semibold)).foregroundStyle(skin.mark).accessibilityHidden(true)
+                SkinHeading("Good to know", 19)
+            }
+            Text(message).font(skin.body(14)).lineSpacing(3).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
+            HStack { Spacer(); SkinButton("OK", .main, action: close).keyboardShortcut(.defaultAction) }.padding(.top, 20)
+        }
+        .padding(24).frame(width: 420)
+        .skinSurface(glow: skin.haze)
+        .accessibilityElement(children: .contain).accessibilityLabel("Good to know").accessibilityAddTraits(.isModal)
+        .onAppear { AccessibilityNotification.Announcement(message).post() }
+    }
+}
+
 /// Something failed. Says what, in the theme's own dress.
 struct ErrorPanel: View {
     let message: String

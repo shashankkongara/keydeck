@@ -90,7 +90,7 @@ struct OrbitDeckView: View {
         .onChange(of: deck.sheet) { _, s in model.follow(sheet: s) }
         .onChange(of: deck.pendingDelete) { _, e in model.follow(key: e?.name) }
         .onChange(of: deck.revealed) { _, n in model.follow(key: n) }
-        .onChange(of: deck.panel == nil && deck.renaming == nil && deck.error == nil) { _, clear in if clear, deck.sheet == nil { model.focusSky() } }
+        .onChange(of: deck.panel == nil && deck.renaming == nil && deck.error == nil && deck.note == nil) { _, clear in if clear, deck.sheet == nil { model.focusSky() } }
     }
 
     private func sky(index: CGFloat, readout: CGFloat, active: Bool) -> SkyState {

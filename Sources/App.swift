@@ -7,11 +7,14 @@ import SwiftUI
     static var deck: Deck?
     private var watch: Task<Void, Never>?
     private var revealedAt = Date.distantPast
-    private var following: Any?, icon: Any?
+    private var following: Any?, icon: Any?, closing: Any?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         guard let deck = Self.deck else { return }
         icon = Prefs.shared.$theme.sink { t in MainActor.assumeIsolated { NSApp.applicationIconImage = ThemeIcon.image(t) } }
+        closing = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { n in
+            MainActor.assumeIsolated { if (n.object as? NSWindow)?.isDeck == true { deck.lock() } }
+        }
         following = deck.$revealed.sink { [weak self] name in
             guard name != nil else { return }
             MainActor.assumeIsolated {
@@ -24,7 +27,10 @@ import SwiftUI
     // Closing the window leaves KeyDeck running, in the menu bar and in the Dock, which opens it again.
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { Self.deck?.isDemo ?? true }
     func applicationWillTerminate(_ n: Notification) { Self.deck?.clearClipboard() }
-    func applicationDidBecomeActive(_ n: Notification) { watch?.cancel(); Self.deck?.reload() }
+    func applicationDidBecomeActive(_ n: Notification) { 
+        watch?.cancel()
+        if NSApp.deckWindow != nil { Self.deck?.arrived() } else { Self.deck?.reload() }
+    }
 
     /// The Touch ID prompt takes focus, so a reveal looks like this:
     ///   resign (nothing shown yet) > user allows > key shown > become active.
@@ -33,6 +39,7 @@ import SwiftUI
     /// Both wait a moment, then hide unless KeyDeck is in front again.
     func applicationDidResignActive(_ n: Notification) {
         if Date.now.timeIntervalSince(revealedAt) < 1 { hideIfStillAway() } else { Self.deck?.hide() }
+        Self.deck?.lock(after: Prefs.shared.awayAfter)
     }
 
     private func hideIfStillAway() {
@@ -88,12 +95,12 @@ struct DeckCommands: Commands {
             Button("Find…") { let open = deck.panel == .palette; go { deck.panel = open ? nil : .palette } }.keyboardShortcut("k").disabled(busy)
             Button("Leak Radar") { go { deck.panel = .radar } }.keyboardShortcut("r", modifiers: [.command, .shift]).disabled(busy)
             Divider()
-            Button("Lock Now") { deck.lock(); deck.show("Locked") }.keyboardShortcut("l")
+            Button("Lock Now") { deck.lock() }.keyboardShortcut("l").disabled(!deck.isOpen)
         }
         CommandGroup(replacing: .help) {}
     }
 
-    private var busy: Bool { deck.sheet != nil || deck.pendingDelete != nil || deck.renaming != nil || deck.error != nil }
+    private var busy: Bool { !deck.isOpen || deck.inTrouble || deck.panel == .vault || deck.sheet != nil || deck.pendingDelete != nil || deck.renaming != nil || deck.error != nil || deck.note != nil }
 
     private func go(_ then: () -> Void) {
         openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true)
