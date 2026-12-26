@@ -29,9 +29,12 @@ enum Watcher {
     }
 
     /// Starts the watcher. Returns where to tell it about the command, or -1.
-    static func start() -> Int32 {
+    static func start() -> Int32 { copy(word)?.tell ?? -1 }
+
+    /// Starts keydeck again for a small job, with nothing but a pipe to it: no keys, settings, output or open files.
+    static func copy(_ job: String) -> (tell: Int32, pid: pid_t)? {
         var p: [Int32] = [0, 0], size: UInt32 = 4096, path = [CChar](repeating: 0, count: 4096)
-        guard _NSGetExecutablePath(&path, &size) == 0, pipe(&p) == 0 else { return -1 }
+        guard _NSGetExecutablePath(&path, &size) == 0, pipe(&p) == 0 else { return nil }
         let end = fcntl(p[0], F_DUPFD_CLOEXEC, 10), tell = fcntl(p[1], F_DUPFD_CLOEXEC, 10)
         close(p[0]); close(p[1])
         defer { close(end) }
@@ -42,7 +45,7 @@ enum Watcher {
         // A session of its own, so what stops keydeck's group doesn't stop it too.
         posix_spawnattr_setflags(&b, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
         var pid: pid_t = 0
-        guard posix_spawn(&pid, path, &a, &b, [strdup("keydeck"), strdup(word), nil], [nil]) == 0 else { close(tell); return -1 }
-        return tell
+        guard posix_spawn(&pid, path, &a, &b, [strdup("keydeck"), strdup(job), nil], [nil]) == 0 else { close(tell); return nil }
+        return (tell, pid)
     }
 }

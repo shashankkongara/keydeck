@@ -30,6 +30,7 @@ Mistakes already made and facts already measured, so nobody has to learn them tw
 - **SwiftUI re-renders hovered cards in software** if the whole card changes. Moving only the foil took the pointer cost from about 50% of a core to 18%.
 - **The offline Metal compiler may be missing.** Shaders are compiled at launch with `makeLibrary(source:)`, and there's a plain fallback.
 - **3D memory grows quietly.** Rack went from 515 MB to 212 MB by sizing textures to the screen, sharing them between keys, dropping CPU copies and building only the visible rows.
+- **The Touch ID prompt sits at window level 1000.** It shows over native full screen and follows a change of Space, but a window at the shielding level, as some games use, hides it completely. The prompt's window belongs to `coreautha`, so its level can't be changed. Measured on macOS 27.3.
 - **The Touch ID prompt takes focus,** so hiding keys on focus loss can undo a reveal that was just approved. See the comment in `App.swift`.
 - **Editing sources during a build** can mix two versions of a type and crash at run time. Rebuild cleanly before hunting such a crash.
 - Apple's SVG reader draws several logos wrongly, so `BrandIcons` has its own small one that refuses anything unusual.

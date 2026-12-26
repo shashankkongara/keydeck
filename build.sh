@@ -14,7 +14,7 @@ if [ "${1:-}" = chip ]; then swiftc "${V[@]}" "${KEYS[@]}" Tests/Chip/main.swift
 JOBS=()
 swiftc "${V[@]}" "${CORE[@]}" Tests/*.swift -o build/tests & JOBS+=($!)
 swiftc "${V[@]}" -D DEV "${DECK[@]}" Tests/Lock/main.swift -o build/locktests & JOBS+=($!)
-swiftc "${V[@]}" -O -D VAULT_TESTS -D DEV "${DECK[@]}" CLI/{Filter,Prompt,Surroundings}.swift Tests/Vault/*.swift -o build/vaulttests & JOBS+=($!)
+swiftc "${V[@]}" -O -D VAULT_TESTS -D DEV "${DECK[@]}" CLI/{Filter,Prompt,Surroundings,Watcher,Notice}.swift Tests/Vault/*.swift -o build/vaulttests & JOBS+=($!)
 swiftc "${V[@]}" -O "${KEYS[@]}" CLI/{Filter,Prompt,Program,Surroundings,Watcher,Command}.swift Tests/Vault/Pretend.swift Tests/CLI/main.swift -o build/keydeck-test & JOBS+=($!)
 together
 run() { local n="$1"; shift; if "$@" > "build/$n.log" 2>&1; then tail -1 "build/$n.log"; else grep -v '^ok' "build/$n.log" | tail -40; echo "$n tests failed; see build/$n.log"; return 1; fi; }
@@ -44,8 +44,8 @@ cat > "$A/Contents/Info.plist" <<'P'
 <key>CFBundleExecutable</key><string>KeyDeck</string>
 <key>CFBundleIconFile</key><string>KeyDeck</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>3.0</string>
-<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>3.1</string>
+<key>CFBundleVersion</key><string>5</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>

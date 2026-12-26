@@ -55,8 +55,10 @@ func commandTests() throws {
         check(a.text == "22 123" && reason(dir).hasPrefix("use ALL 4 of your keys (A_KEY, B_KEY, PIN, ODD)") && a.err.contains("ODD was left out") && a.err.contains("PIN is too short"), "\(what): without --keys it's all of them, and it says so \(a.text)")
         let p = try sh("echo $A_KEY; echo \"$B_KEY\" >&2; printf %s $A_KEY | base64; env", nil, dir)
         check(safe(p) && p.text.hasPrefix("[A_KEY hidden]\n[A_KEY hidden]") && p.err.contains("[B_KEY hidden]\n") && p.text.contains("A_KEY=[A_KEY hidden]\n") && p.text.contains("B_KEY=[B_KEY hidden]"), "\(what): values are hidden in stdout and stderr")
+        let n = try sh("cat ../notice-", "A_KEY", dir); check(n.text == "gone", "\(what): the card about the prompt is gone before the command starts")
         for (person, want) in [("no", 110), ("never", 111), ("nobody", 112)] as [(String, Int32)] {
             let r = try sh("echo ran", "A_KEY", dir, ["KT_PERSON": person, "KT_PATIENCE": "0.3"]); check(r.code == want && r.out.isEmpty && !r.err.isEmpty, "\(what): \(person) gives \(want), and nothing runs")
+            check((try? String(contentsOf: dir.appendingPathComponent("notice-"), encoding: .utf8)) == "gone", "\(what): and after \(person) the card is gone too")
         }
         forget(dir); let away = try sh("echo ran", "A_KEY", dir, ["KT_AWAY": "1"]); check(away.code == 112 && reason(dir) == "" && away.out.isEmpty, "\(what): with nobody here it doesn't even ask")
         for bad in ["NOPE", "A_KEY,NOPE", "a_key", long, "AIzaFake0123456789abc"] { let r = try sh("echo ran", bad, dir); check(r.code == 113 && r.out.isEmpty && reason(dir) == "" && !r.err.contains(long) && !r.err.contains("AIza"), "\(what): \(bad.prefix(10)) isn't a key, and nobody is asked") }

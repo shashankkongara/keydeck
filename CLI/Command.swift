@@ -7,6 +7,7 @@ struct World {
     let isHere: () -> Bool
     let prompts: PromptLog
     var patience = 60.0
+    var notice: (String) -> () -> Void = { _ in {} }    // shows the question where the prompt may be hidden, until the answer is called
 }
 
 /// KeyDeck's own exit codes, chosen away from the ones programs often use. The command's own code is passed on as it is.
@@ -89,6 +90,8 @@ struct Command {
         return try world.prompts.turn(wait: world.patience) {
             guard world.isHere() else { throw VaultError.nobody }
             let stop = PromptStop(), done = DispatchSemaphore(value: 0), w = world
+            let hideNotice = world.notice(reason)
+            defer { hideNotice() }
             nonisolated(unsafe) var result: Result<[KeyEntry], Error> = .failure(VaultError.timedOut)
             DispatchQueue.global(qos: .userInitiated).async {
                 result = Result {

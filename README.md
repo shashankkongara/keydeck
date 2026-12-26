@@ -59,6 +59,8 @@ Scripts and AI agents ask for keys with the `keydeck` command, and you approve e
 keydeck run --keys OPENAI_API_KEY -- python3 main.py
 ```
 
+If a game or another full-screen window hides the Touch ID prompt, a KeyDeck card above everything shows what is being asked.
+
 The program gets the keys as environment variables. When something other than a terminal reads the output, such as an AI agent, KeyDeck looks for your keys in it and hides the ones it recognizes. That prevents accidents, but a program can still disguise a key on purpose, so approve only commands you trust. It also leaves out settings that could redirect a program or run hidden code with your keys, such as `HTTPS_PROXY` and `OPENAI_BASE_URL`, and lists what it left out. Keep one with `--keep-env NAME`. [VAULT.md](VAULT.md) lists what the filter misses. `keydeck list` shows the names of your keys, and no command prints a key. Settings > Privacy can add the command to your terminal and has instructions to copy into `CLAUDE.md`.
 
 ### A plain file

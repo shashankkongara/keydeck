@@ -1,6 +1,6 @@
 # How KeyDeck works
 
-KeyDeck 3.0 is a Mac app (macOS 15 or later) for the API keys that scripts and AI agents use. SwiftUI and AppKit, Swift 5 mode, plain `swiftc`, no packages and no Xcode project. About 23,000 lines, including tests.
+KeyDeck 3.1 is a Mac app (macOS 15 or later) for the API keys that scripts and AI agents use. SwiftUI and AppKit, Swift 5 mode, plain `swiftc`, no packages and no Xcode project. About 23,000 lines, including tests.
 
 ## The pieces
 
@@ -30,7 +30,7 @@ Views read `Deck` and call its methods. They never touch files, the clipboard, t
 | `Panels/` | Lock screen, Command-K search, Leak Radar, import, rename, vault screens, menu bar. `Skin.swift` dresses them like the theme |
 | `Settings/` | The Settings window, font list, theme previews, terminal link |
 | `Themes/` | Holographic (foil cards, Metal background), Orbit (Metal planets), Console (cartridges, dot display), Rack (SceneKit keys) |
-| `CLI/` | The `keydeck` command: prompt text, program check, environment, output filter, watcher |
+| `CLI/` | The `keydeck` command: prompt text, program check, environment, output filter, watcher, and the card shown when the prompt is covered (`Notice.swift`) |
 
 ## Opening and locking
 

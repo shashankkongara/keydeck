@@ -17,4 +17,8 @@ Command(world: World(vault: dir.appendingPathComponent("app/vault.keydeck"), pla
                      memory: VaultMemory(url: dir.appendingPathComponent("prefs/seen.json")), chip: PatientChip(Telling(), prompt: patience, quick: 1, grace: 0.5), ask: { reason, stop in
     tell(reason)
     switch chip.answer { case .yes: return; case .never: while !stop.isStopped { usleep(5000) }; throw VaultError.cancelled; case .nobody: throw VaultError.nobody; default: throw VaultError.cancelled }
-}, isHere: { env["KT_AWAY"] == nil }, prompts: PromptLog(url: dir.appendingPathComponent("app/prompts\(env["KT_PROMPTS"] ?? "").json")), patience: patience)).run(Array(CommandLine.arguments.dropFirst()))
+}, isHere: { env["KT_AWAY"] == nil }, prompts: PromptLog(url: dir.appendingPathComponent("app/prompts\(env["KT_PROMPTS"] ?? "").json")), patience: patience, notice: { reason in
+    let f = dir.appendingPathComponent("notice-\(env["KT_ID"] ?? "")")
+    try! "shown \(reason)".write(to: f, atomically: true, encoding: .utf8)
+    return { try! "gone".write(to: f, atomically: true, encoding: .utf8) }
+})).run(Array(CommandLine.arguments.dropFirst()))

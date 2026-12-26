@@ -13,7 +13,7 @@ Task { @MainActor in
         case "fixture": printFixture()
         case "crash": await crash(arguments)
         default:
-            for (name, run) in [("format", formatTests), ("filter", filterTests), ("cli", commandTests)] as [(String, () throws -> Void)] where part == name || part == "all" { try run() }
+            for (name, run) in [("format", formatTests), ("filter", filterTests), ("filter", noticeTests), ("cli", commandTests)] as [(String, () throws -> Void)] where part == name || part == "all" { try run() }
             if part == "files" || part == "all" { try await fileTests() }
             if part == "deck" || part == "all" { try await deckTests() }
         }
